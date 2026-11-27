@@ -66,6 +66,10 @@ def run_episode(env, agent, max_frames, video=None, render=False, fps=60):
             time.sleep(max(0.0, next_t - time.perf_counter()))
         if terminated or truncated:
             break
+    # Conteo final (asta + tiempo sobrante): ya no lo controla el agente
+    if video is not None and info.get("flag_get"):
+        for f in env.tally_frames:
+            video.write(f[:, :, ::-1])
     return {
         "completed": int(bool(info.get("flag_get", False))),
         "max_x": int(max_x),
@@ -97,6 +101,8 @@ def main():
     agent = Agent(args.model, deterministic=args.deterministic)
     env = MarioGymnasium(agent.cfg["action_set"], render_mode="human" if args.render else None,
                          tally_on_flag=True)   # mide el puntaje final (asta + tiempo sobrante)
+    env.show_tally = args.render              # en la ventana también se ve el conteo final
+    env.full_tally = bool(args.video)         # en el video también
 
     label = args.label or Path(args.model).with_suffix("").name
     if label in ("", "."):

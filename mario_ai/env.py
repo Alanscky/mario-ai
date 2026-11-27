@@ -84,6 +84,9 @@ class MarioGymnasium(gym.Env):
         """
         super().__init__()
         self.tally_on_flag = tally_on_flag
+        self.tally_frames = []          # imágenes del conteo final (para el video)
+        self.show_tally = False         # True: muestra el conteo en la ventana a 60 fps
+        self.full_tally = False         # True: no se salta la caminata ni el conteo (para videos)
         self._env = make_raw_mario()
         self.action_names = get_action_set(action_set)
         self._action_bytes = [buttons_to_byte(c) for c in self.action_names]
@@ -109,16 +112,29 @@ class MarioGymnasium(gym.Env):
     def _tally_after_flag(self, info: dict) -> dict:
         """Avanza el emulador con NOOP hasta que el juego termina de sumar los puntos.
         El agente ya no controla a Mario en este punto (baja solo por el asta)."""
+        import time as _time
         start, best, quiet = info["score"], info["score"], 0
-        for f in range(400):
+        self.tally_frames = []
+        # La librería normalmente se salta (avanza sin mostrar) la caminata al castillo
+        # y el conteo del reloj. Aquí los dejamos correr normal para poder verlos.
+        raw = self._env
+        saved = raw._skip_change_area, raw._skip_occupied_states
+        if self.full_tally or self.show_tally:
+            raw._skip_change_area = raw._skip_occupied_states = lambda: None
+        for f in range(900):
             self._env.done = False            # nes-py no deja avanzar un episodio terminado
-            _, _, _, i = self._env.step(0)
+            screen, _, _, i = self._env.step(0)
+            self.tally_frames.append(screen.copy())
+            if self.show_tally and self.render_mode == "human":
+                self._env.render(mode="human")
+                _time.sleep(1 / 60)
             if i["score"] > best:
                 best, quiet = i["score"], 0
             else:
                 quiet += 1
-            if i["stage"] != info["stage"] or (f > 150 and quiet > 60):
+            if i["stage"] != info["stage"] or (f > 150 and quiet > 90):
                 break
+        raw._skip_change_area, raw._skip_occupied_states = saved
         self._env.done = True
         time_bonus = info["time"] * 50
         return {"final_score": int(best), "time_bonus": int(time_bonus),
