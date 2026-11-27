@@ -80,7 +80,7 @@ class MarioGymnasium(gym.Env):
         tally_on_flag: al tocar la bandera, deja correr el juego unos segundos más
         (sin que el agente actúe) para leer el PUNTAJE FINAL: el juego suma ahí los
         puntos del asta (100 a 5,000 según la altura) y el tiempo sobrante x 50.
-        Lo agrega a info: final_score, flag_points, time_bonus.
+        Lo agrega a info: final_score, flag_points, fireworks, time_bonus.
         """
         super().__init__()
         self.tally_on_flag = tally_on_flag
@@ -137,8 +137,12 @@ class MarioGymnasium(gym.Env):
         raw._skip_change_area, raw._skip_occupied_states = saved
         self._env.done = True
         time_bonus = info["time"] * 50
+        # Fuegos artificiales: si el último dígito del reloj al tocar el asta es 1, 3 o 6,
+        # salen 1, 3 o 6 fuegos de 500 puntos cada uno.
+        fireworks = {1: 1, 3: 3, 6: 6}.get(info["time"] % 10, 0) * 500
         return {"final_score": int(best), "time_bonus": int(time_bonus),
-                "flag_points": int(best - start - time_bonus)}
+                "fireworks": int(fireworks),
+                "flag_points": int(best - start - time_bonus - fireworks)}
 
     def render(self):
         if self.render_mode == "human":

@@ -81,6 +81,7 @@ def run_episode(env, agent, max_frames, video=None, render=False, fps=60):
         "score": int(info.get("score", 0)),                       # al tocar la bandera
         "final_score": int(info.get("final_score", info.get("score", 0))),  # con asta + tiempo
         "flag_points": int(info.get("flag_points", 0)),
+        "fireworks": int(info.get("fireworks", 0)),
         "time_bonus": int(info.get("time_bonus", 0)),
     }
 
@@ -125,7 +126,7 @@ def main():
         r["episode"] = ep
         rows.append(r)
         print(f"[{ep + 1:>3}/{args.episodes}] completo={r['completed']}  x_max={r['max_x']:>4}  "
-              f"progreso={r['progress']:.0%}  frames={r['frames']:>5}  puntos={r['score']:>5}  asta={r['flag_points']:>4}  "
+              f"progreso={r['progress']:.0%}  frames={r['frames']:>5}  puntos={r['score']:>5}  asta={r['flag_points']:>4}  fuegos={r['fireworks']:>4}  "
               f"final={r['final_score']:>5}  fin={r['end_reason']}")
     env.close()
 
@@ -157,6 +158,7 @@ def main():
         "final_score_mean_completed": float(np.mean([r["final_score"] for r in done])) if done else None,
         "final_score_max": max(r["final_score"] for r in rows),
         "flag_points_mean_completed": float(np.mean([r["flag_points"] for r in done])) if done else None,
+        "fireworks_mean_completed": float(np.mean([r["fireworks"] for r in done])) if done else None,
         "end_reasons": reasons,
         "eval_seconds": round(time.time() - t0, 1),
     }

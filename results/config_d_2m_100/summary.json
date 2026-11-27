@@ -1,0 +1,26 @@
+{
+  "model": "runs/config_d/checkpoints/ppo_2000000_steps.zip",
+  "episodes": 100,
+  "deterministic": false,
+  "max_frames": 10000,
+  "completion_rate": 0.51,
+  "max_x_best": 3161,
+  "max_x_mean": 2730.55,
+  "progress_mean": 0.863822,
+  "frames_mean": 1874.45,
+  "frames_mean_completed": 1492.2156862745098,
+  "frames_best_completed": 1087,
+  "score_mean": 610.0,
+  "score_max": 1300,
+  "score_mean_completed": 637.2549019607843,
+  "final_score_mean": 9665.0,
+  "final_score_mean_completed": 18392.156862745098,
+  "final_score_max": 22000,
+  "flag_points_mean_completed": 1460.7843137254902,
+  "end_reasons": {
+    "bandera": 51,
+    "tiempo": 10,
+    "enemigo": 39
+  },
+  "eval_seconds": 347.5
+}
