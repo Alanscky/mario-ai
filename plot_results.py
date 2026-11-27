@@ -25,7 +25,7 @@ OUT = Path("results/figuras")
 FLAG_X = 3161
 
 # Un color fijo por configuración (C refinada es la misma entidad que C)
-COLORS = {"A": "#2a78d6", "B": "#eb6834", "C": "#1baf7a"}
+COLORS = {"A": "#2a78d6", "B": "#eb6834", "C": "#1baf7a", "D": "#eda100"}
 TEXT, MUTED, GRID = "#1f1f1e", "#6b6a63", "#e6e5e0"
 
 # nombre en la gráfica -> (carpetas de entrenamiento en models/, carpeta de evaluación en results/)
@@ -34,6 +34,7 @@ CONFIGS = {
     "B":              (["config_b"],                "config_b_100"),
     "C":              (["config_c"],                "config_c_100"),
     "C refinada (4M)": (["config_c", "config_c_4m"], "config_c_4m_100"),
+    "D (4M)":          (["config_d"],                "config_d_100"),
 }
 
 
@@ -65,11 +66,11 @@ def load_training(folders):
 
 def plot_learning():
     fig, axes = plt.subplots(1, 2, figsize=(11, 4))
-    for name in ("A", "B", "C refinada (4M)"):
+    for name in ("A", "B", "C refinada (4M)", "D (4M)"):
         d = load_training(CONFIGS[name][0])
         if d is None:
             continue
-        label = "C" if name.startswith("C") else name
+        label = name[0]
         roll = d.rolling(300, min_periods=50)
         x = d["timesteps"] / 1e6
         axes[0].plot(x, roll["x_pos"].mean() / FLAG_X * 100, color=color(name), lw=2, label=label)
@@ -94,15 +95,19 @@ def eval_rows():
             continue
         d = pd.read_csv(p)
         done = d[d["completed"] == 1]
+        final = "final_score" if "final_score" in d else "score"
         rows.append({"name": name, "completion": d["completed"].mean() * 100,
-                     "score": done["score"].mean(), "frames": done["frames"].median(), "data": d})
+                     "score": done[final].mean(),
+                     "flag": done["flag_points"].mean() if "flag_points" in d else float("nan"),
+                     "frames": done["frames"].median(), "data": d})
     return rows
 
 
 def plot_comparison(rows):
-    fig, axes = plt.subplots(1, 3, figsize=(12, 3.8))
+    fig, axes = plt.subplots(1, 4, figsize=(16, 3.8))
     metrics = (("completion", "Completan el nivel", "% de 100 intentos", "{:.0f}%"),
-               ("score", "Puntos al completar", "promedio", "{:.0f}"),
+               ("score", "Puntaje final al completar", "promedio (enemigos + asta + tiempo)", "{:,.0f}"),
+               ("flag", "Puntos del asta", "promedio (100 a 5,000)", "{:,.0f}"),
                ("frames", "Tiempo al completar", "fotogramas (mediana, menos es mejor)", "{:.0f}"))
     names = [r["name"] for r in rows]
     for ax, (key, title, ylab, fmt) in zip(axes, metrics):

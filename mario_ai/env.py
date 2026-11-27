@@ -74,8 +74,16 @@ class MarioGymnasium(gym.Env):
 
     metadata = {"render_modes": ["rgb_array", "human"]}
 
-    def __init__(self, action_set: str = "SIMPLE_MOVEMENT", render_mode: str | None = None):
+    def __init__(self, action_set: str = "SIMPLE_MOVEMENT", render_mode: str | None = None,
+                 tally_on_flag: bool = False):
+        """
+        tally_on_flag: al tocar la bandera, deja correr el juego unos segundos más
+        (sin que el agente actúe) para leer el PUNTAJE FINAL: el juego suma ahí los
+        puntos del asta (100 a 5,000 según la altura) y el tiempo sobrante x 50.
+        Lo agrega a info: final_score, flag_points, time_bonus.
+        """
         super().__init__()
+        self.tally_on_flag = tally_on_flag
         self._env = make_raw_mario()
         self.action_names = get_action_set(action_set)
         self._action_bytes = [buttons_to_byte(c) for c in self.action_names]
@@ -93,8 +101,28 @@ class MarioGymnasium(gym.Env):
     def step(self, action):
         obs, reward, done, info = self._env.step(self._action_bytes[int(action)])
         self._last_obs = obs
+        if done and info.get("flag_get") and self.tally_on_flag:
+            info.update(self._tally_after_flag(info))
         # En 1-1 "done" siempre es por un evento del juego (morir o bandera) -> terminated
         return obs, float(reward), bool(done), False, info
+
+    def _tally_after_flag(self, info: dict) -> dict:
+        """Avanza el emulador con NOOP hasta que el juego termina de sumar los puntos.
+        El agente ya no controla a Mario en este punto (baja solo por el asta)."""
+        start, best, quiet = info["score"], info["score"], 0
+        for f in range(400):
+            self._env.done = False            # nes-py no deja avanzar un episodio terminado
+            _, _, _, i = self._env.step(0)
+            if i["score"] > best:
+                best, quiet = i["score"], 0
+            else:
+                quiet += 1
+            if i["stage"] != info["stage"] or (f > 150 and quiet > 60):
+                break
+        self._env.done = True
+        time_bonus = info["time"] * 50
+        return {"final_score": int(best), "time_bonus": int(time_bonus),
+                "flag_points": int(best - start - time_bonus)}
 
     def render(self):
         if self.render_mode == "human":
@@ -158,12 +186,13 @@ class ShapeReward(gym.Wrapper):
     """
 
     def __init__(self, env, scale: float = 1.0, flag_bonus: float = 0.0, death_penalty: float = 0.0,
-                 score_weight: float = 0.0):
+                 score_weight: float = 0.0, final_tally: bool = False):
         super().__init__(env)
         self.scale = scale
         self.flag_bonus = flag_bonus
         self.death_penalty = death_penalty
         self.score_weight = score_weight
+        self.final_tally = final_tally   # sumar también los puntos del asta y del tiempo sobrante
         self._last_score = 0
 
     def reset(self, **kwargs):
@@ -179,6 +208,8 @@ class ShapeReward(gym.Wrapper):
         if terminated:
             if info.get("flag_get", False):
                 r += self.flag_bonus
+                if self.final_tally and "final_score" in info:
+                    r += self.score_weight * (info["final_score"] - score)
             else:
                 r += self.death_penalty
         return obs, r * self.scale, terminated, truncated, info
@@ -200,11 +231,12 @@ class FrameLimit(gym.Wrapper):
 
 def make_train_env(cfg: dict, render_mode: str | None = None) -> gym.Env:
     """Construye el entorno completo de entrenamiento a partir de la configuración."""
-    env = MarioGymnasium(cfg["action_set"], render_mode=render_mode)
+    r = cfg.get("reward", {})
+    env = MarioGymnasium(cfg["action_set"], render_mode=render_mode,
+                         tally_on_flag=r.get("final_tally", False))
     env = SkipFrame(env, cfg["frame_skip"])
     env = Preprocess(env, cfg["frame_size"])
-    r = cfg.get("reward", {})
     env = ShapeReward(env, r.get("scale", 1.0), r.get("flag_bonus", 0.0), r.get("death_penalty", 0.0),
-                      r.get("score_weight", 0.0))
+                      r.get("score_weight", 0.0), r.get("final_tally", False))
     env = FrameLimit(env, cfg["max_frames"])
     return env

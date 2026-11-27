@@ -74,7 +74,10 @@ def run_episode(env, agent, max_frames, video=None, render=False, fps=60):
         "end_reason": end_reason(info, terminated, frames, max_frames),
         "x_end": int(info.get("x_pos", 0)),
         "y_end": int(info.get("y_pos", 0)),
-        "score": int(info.get("score", 0)),
+        "score": int(info.get("score", 0)),                       # al tocar la bandera
+        "final_score": int(info.get("final_score", info.get("score", 0))),  # con asta + tiempo
+        "flag_points": int(info.get("flag_points", 0)),
+        "time_bonus": int(info.get("time_bonus", 0)),
     }
 
 
@@ -92,7 +95,8 @@ def main():
     args = p.parse_args()
 
     agent = Agent(args.model, deterministic=args.deterministic)
-    env = MarioGymnasium(agent.cfg["action_set"], render_mode="human" if args.render else None)
+    env = MarioGymnasium(agent.cfg["action_set"], render_mode="human" if args.render else None,
+                         tally_on_flag=True)   # mide el puntaje final (asta + tiempo sobrante)
 
     label = args.label or Path(args.model).with_suffix("").name
     if label in ("", "."):
@@ -115,7 +119,8 @@ def main():
         r["episode"] = ep
         rows.append(r)
         print(f"[{ep + 1:>3}/{args.episodes}] completo={r['completed']}  x_max={r['max_x']:>4}  "
-              f"progreso={r['progress']:.0%}  frames={r['frames']:>5}  puntos={r['score']:>5}  fin={r['end_reason']}")
+              f"progreso={r['progress']:.0%}  frames={r['frames']:>5}  puntos={r['score']:>5}  asta={r['flag_points']:>4}  "
+              f"final={r['final_score']:>5}  fin={r['end_reason']}")
     env.close()
 
     with open(out_dir / "episodes.csv", "w", newline="") as f:
@@ -142,6 +147,10 @@ def main():
         "score_mean": float(np.mean([r["score"] for r in rows])),
         "score_max": max(r["score"] for r in rows),
         "score_mean_completed": float(np.mean([r["score"] for r in done])) if done else None,
+        "final_score_mean": float(np.mean([r["final_score"] for r in rows])),
+        "final_score_mean_completed": float(np.mean([r["final_score"] for r in done])) if done else None,
+        "final_score_max": max(r["final_score"] for r in rows),
+        "flag_points_mean_completed": float(np.mean([r["flag_points"] for r in done])) if done else None,
         "end_reasons": reasons,
         "eval_seconds": round(time.time() - t0, 1),
     }
