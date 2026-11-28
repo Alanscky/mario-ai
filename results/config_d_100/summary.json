@@ -16,10 +16,11 @@
   "final_score_mean": 19332.5,
   "final_score_mean_completed": 21219.23076923077,
   "final_score_max": 23350,
-  "flag_points_mean_completed": 3210.989010989011,
+  "flag_points_mean_completed": 2787.912087912088,
+  "fireworks_mean_completed": 423.0769230769231,
   "end_reasons": {
     "bandera": 91,
     "enemigo": 9
   },
-  "eval_seconds": 273.6
+  "eval_seconds": 286.0
 }

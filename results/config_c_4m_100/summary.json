@@ -1,5 +1,5 @@
 {
-  "model": "runs/config_c_4m",
+  "model": "models/config_c_4m",
   "episodes": 100,
   "deterministic": false,
   "max_frames": 10000,
@@ -13,9 +13,14 @@
   "score_mean": 944.0,
   "score_max": 1100,
   "score_mean_completed": 975.0,
+  "final_score_mean": 21045.0,
+  "final_score_mean_completed": 22823.91304347826,
+  "final_score_max": 23300,
+  "flag_points_mean_completed": 1851.0869565217392,
+  "fireworks_mean_completed": 2733.695652173913,
   "end_reasons": {
     "bandera": 92,
     "enemigo": 8
   },
-  "eval_seconds": 182.6
+  "eval_seconds": 289.4
 }

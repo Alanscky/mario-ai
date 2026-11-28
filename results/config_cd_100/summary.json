@@ -1,0 +1,27 @@
+{
+  "model": "models/config_cd",
+  "episodes": 100,
+  "deterministic": false,
+  "max_frames": 10000,
+  "completion_rate": 0.94,
+  "max_x_best": 3161,
+  "max_x_mean": 3108.07,
+  "progress_mean": 0.9832550000000001,
+  "frames_mean": 1213.69,
+  "frames_mean_completed": 1092.776595744681,
+  "frames_best_completed": 1080,
+  "score_mean": 975.0,
+  "score_max": 1000,
+  "score_mean_completed": 985.1063829787234,
+  "final_score_mean": 24254.5,
+  "final_score_mean_completed": 25750.531914893618,
+  "final_score_max": 26300,
+  "flag_points_mean_completed": 4712.765957446809,
+  "fireworks_mean_completed": 2781.9148936170213,
+  "end_reasons": {
+    "bandera": 94,
+    "tiempo": 2,
+    "enemigo": 4
+  },
+  "eval_seconds": 327.3
+}
