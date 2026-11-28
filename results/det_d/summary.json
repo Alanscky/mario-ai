@@ -17,8 +17,9 @@
   "final_score_mean_completed": 23100.0,
   "final_score_max": 23100,
   "flag_points_mean_completed": 5000.0,
+  "fireworks_mean_completed": 0.0,
   "end_reasons": {
     "bandera": 1
   },
-  "eval_seconds": 3.4
+  "eval_seconds": 2.9
 }

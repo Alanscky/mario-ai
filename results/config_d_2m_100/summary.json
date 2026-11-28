@@ -1,5 +1,5 @@
 {
-  "model": "runs/config_d/checkpoints/ppo_2000000_steps.zip",
+  "model": "models/config_d_2m",
   "episodes": 100,
   "deterministic": false,
   "max_frames": 10000,
@@ -16,11 +16,12 @@
   "final_score_mean": 9665.0,
   "final_score_mean_completed": 18392.156862745098,
   "final_score_max": 22000,
-  "flag_points_mean_completed": 1460.7843137254902,
+  "flag_points_mean_completed": 823.5294117647059,
+  "fireworks_mean_completed": 637.2549019607843,
   "end_reasons": {
     "bandera": 51,
     "tiempo": 10,
     "enemigo": 39
   },
-  "eval_seconds": 347.5
+  "eval_seconds": 360.0
 }
