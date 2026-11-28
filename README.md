@@ -1,8 +1,17 @@
 # Mario AI: agente PPO para Super Mario Bros. 1-1
 
-Agente autónomo que juega el Mundo 1-1 usando **aprendizaje por refuerzo (PPO)**
-con observaciones de imagen (84×84 gris, 4 frames apilados).
+Agente autónomo que juega el Mundo 1-1 de Super Mario Bros. usando **aprendizaje por
+refuerzo (PPO)**. Solo ve la imagen del juego (los últimos 4 fotogramas en gris de 84×84)
+y decide una acción cada 4 fotogramas.
 Proyecto para el *Mario AI Challenge* del curso de Inteligencia Artificial.
+
+**Agente final: `models/config_cd`** (configuración C+D, 6 millones de pasos).
+
+| Métrica (100 intentos, política estocástica) | C+D |
+|---|---|
+| Completa el nivel | 94% |
+| Puntaje final promedio (intentos completados) | 25,751 |
+| Intento determinista | **26,300 puntos** en 1,080 fotogramas (18.0 s) |
 
 ---
 
@@ -11,180 +20,262 @@ Proyecto para el *Mario AI Challenge* del curso de Inteligencia Artificial.
 ```
 mario-ai/
 ├── mario_ai/                # paquete del agente
-│   ├── env.py               # juego + wrappers (frame-skip, recompensa, límite)
-│   ├── preprocessing.py     # imagen -> 84x84 gris y apilado de frames
+│   ├── env.py               # juego + capas de entrenamiento (frame-skip, recompensa, conteo final)
+│   ├── preprocessing.py     # imagen -> 84x84 gris y apilado de 4 frames
 │   └── agent.py             # clase Agent: LO QUE SE ENTREGA AL EVALUADOR
-├── configs/
-│   ├── config_a.yaml        # configuración A (base)
-│   ├── config_b.yaml        # configuración B (comparación)
-│   └── smoke_test.yaml      # prueba rápida del pipeline
-├── check_env.py             # verifica instalación (correr primero)
-├── train.py                 # entrena
-├── evaluate.py              # evalúa como el evaluador del profe (métricas + video)
-├── notebooks/
-│   └── colab_train.ipynb    # entrenar en Google Colab con GPU
-├── runs/                    # salidas de entrenamiento (NO se suben a git)
-├── models/                  # modelos FINALES que sí se suben
-└── results/                 # métricas de evaluación
+├── configs/                 # una configuración por archivo (A, B, C, D, prueba rápida)
+├── models/                  # modelos entrenados (model.zip + configuración + métricas)
+├── results/                 # evaluaciones de 100 intentos y gráficas (results/figuras)
+├── notebooks/               # notebook de experimentación y entrenamiento en Colab
+├── check_env.py             # verifica la instalación (correr primero)
+├── train.py                 # entrena con PPO
+├── evaluate.py              # evalúa como el evaluador: métricas, puntaje final, video
+└── plot_results.py          # genera las gráficas a partir de los CSV
 ```
+
+Recorrido de los datos: `check_env.py` → `train.py` → `evaluate.py` → `plot_results.py`.
 
 ## 2. Instalación
 
-> **Requisito clave:** Python 3.10 y `numpy<2`. `nes-py` (el emulador) **truena con
-> NumPy 2** (`OverflowError: ... out of bounds for uint8`). Probado también con Python 3.12.
+> **Requisitos clave:** Python 3.10 (probado también 3.12) y `numpy<2`.
+> El emulador (`nes-py`) se compila al instalarse y **no funciona con NumPy 2**
+> (`OverflowError: ... out of bounds for uint8`).
 
-### Linux (Fedora / Mint) y macOS
+### Linux (Fedora, Mint, Ubuntu)
 ```bash
-git clone https://github.com/USUARIO/mario-ai.git
-cd mario-ai
-# Fedora: el emulador se compila, hacen falta compilador y headers de Python
-sudo dnf install -y gcc-c++ python3.10 python3.10-devel     # Mint/Ubuntu: build-essential python3.10-dev python3.10-venv
-python3.10 -m venv venv
+# Fedora:      sudo dnf install -y gcc-c++ git uv
+# Mint/Ubuntu: sudo apt install -y build-essential git curl && curl -LsSf https://astral.sh/uv/install.sh | sh
+git clone https://github.com/Alanscky/mario-ai.git && cd mario-ai
+uv python install 3.10
+uv venv -p 3.10 venv
 source venv/bin/activate
-pip install --upgrade pip
-```
-Luego **PyTorch según tu hardware** (antes del resto):
-```bash
-# Con GPU NVIDIA:
-pip install torch==2.3.1
-# Sin GPU NVIDIA (incluye GPUs AMD viejas tipo RX 470/570/580: PyTorch ya no las soporta):
-pip install torch==2.3.1 --index-url https://download.pytorch.org/whl/cpu
-```
-Y el resto:
-```bash
-pip install -r requirements.txt
+# PyTorch: versión CPU (sin GPU NVIDIA, incluidas GPUs AMD viejas tipo RX 470/570/580)
+uv pip install torch==2.3.1 --index-url https://download.pytorch.org/whl/cpu
+# o con GPU NVIDIA:  uv pip install torch==2.3.1
+uv pip install -r requirements.txt
 python check_env.py
 ```
 
-> Si `python3.10` no está en los repos, usa [uv](https://docs.astral.sh/uv/):
-> `uv python install 3.10 && uv venv -p 3.10 venv`.
+### macOS
+```bash
+xcode-select --install                       # compilador para el emulador
+curl -LsSf https://astral.sh/uv/install.sh | sh    # luego cerrar y abrir la Terminal
+cd mario-ai
+uv python install 3.10 && uv venv -p 3.10 venv && source venv/bin/activate
+uv pip install torch==2.3.1
+uv pip install -r requirements.txt
+python check_env.py
+```
+En algunas Mac la ventana `--render` no abre; usar `--video` en su lugar.
 
 ### Windows
-1. Instala Python 3.10 (python.org) y **"Desktop development with C++"** de
-   Visual Studio Build Tools (nes-py se compila).
+1. Instalar Python 3.10 (python.org) y **Visual Studio Build Tools** con
+   "Desktop development with C++".
 2. En PowerShell:
    ```powershell
    py -3.10 -m venv venv
    venv\Scripts\activate
-   pip install torch==2.3.1            # o la versión CPU, ver arriba
+   pip install torch==2.3.1 --index-url https://download.pytorch.org/whl/cpu
    pip install -r requirements.txt
    python check_env.py
    ```
-   Si da error con `SubprocVecEnv`, entrena con `--n-envs 1` o pon el código dentro de `if __name__ == "__main__":` (ya está así en train.py).
 
 ### Google Colab
-Abrir `notebooks/colab_train.ipynb` y seguir las celdas (incluye reinicio de sesión para `numpy<2`).
+Abrir `notebooks/colab_train.ipynb` y seguir las celdas (incluye reiniciar la sesión
+para que tome `numpy<2`).
 
 ### ¿Funcionó?
 `python check_env.py` debe terminar con `Todo listo.` y mostrar
 `[OK] N observaciones idénticas entre entrenamiento y Agent`.
+Al importar aparece un aviso de que *Gym has been unmaintained*: es normal.
 
-## 3. Uso
+## 3. Uso rápido
 
 ```bash
-# Prueba del pipeline completo (~1 min): entrena poquito, guarda, evalúa
-python train.py --config configs/smoke_test.yaml --run-dir runs/smoke
-python evaluate.py --model runs/smoke --episodes 3 --video results/smoke.mp4
+# Ver jugar al agente final (ventana a velocidad real, incluye el conteo final)
+python evaluate.py --model models/config_cd --deterministic --episodes 1 --render
 
-# Entrenamiento real
-python train.py --config configs/config_a.yaml
-tensorboard --logdir runs                 # ver progreso en http://localhost:6006
+# Grabar video
+python evaluate.py --model models/config_cd --deterministic --episodes 1 --video results/final.mp4
 
-# Reanudar tras un corte (Colab, apagón, Ctrl+C)
-python train.py --config configs/config_a.yaml --run-dir runs/config_a_XXXX \
-                --resume runs/config_a_XXXX/checkpoints/ppo_800000_steps.zip
+# Evaluación formal: 100 intentos con política estocástica
+python evaluate.py --model models/config_cd --episodes 100 --label config_cd_100
 
-# Evaluación formal (30 intentos, política estocástica con semilla por intento)
-python evaluate.py --model runs/config_a_XXXX --episodes 30 --label config_a
-# Un intento determinista + video
-python evaluate.py --model runs/config_a_XXXX --deterministic --episodes 1 --video results/a.mp4
-# Ver jugar en una ventana (PC local con pantalla)
-python evaluate.py --model runs/config_a_XXXX --deterministic --episodes 1 --render
+# Gráficas de todas las configuraciones
+python plot_results.py
 ```
 
-`Ctrl+C` durante el entrenamiento **guarda el modelo** antes de salir.
+Opciones de `evaluate.py`:
+
+| Opción | Qué hace |
+|---|---|
+| `--model` | Carpeta del modelo (`models/config_X`) o un checkpoint `.zip` |
+| `--deterministic` | Siempre la acción más probable: el intento sale idéntico cada vez |
+| `--episodes N` | Número de intentos |
+| `--seed N` | Semilla del azar; el intento N+1 de una evaluación se repite exacto con `--seed N` |
+| `--render` / `--fps 30` | Ventana en vivo (60 fps = velocidad real; 30 = cámara lenta) |
+| `--video ruta.mp4` | Graba el primer intento, incluido el conteo final |
+| `--max-frames N` | Límite de fotogramas por intento (provisional: 10,000) |
 
 ## 4. Cómo funciona
 
-### Ciclo del agente (sección 3.5)
+### Ciclo del agente
 ```
 fotograma crudo (240x256 RGB) ──► Agent.act()
                                    ├─ ¿toca decidir? (cada 4 fotogramas)
                                    │    ├─ gris + 84x84
                                    │    ├─ apilar con los 3 anteriores -> (84,84,4)
-                                   │    └─ red CNN (PPO) -> acción
+                                   │    └─ red convolucional (PPO) -> acción
                                    └─ si no, repetir la acción anterior
-                              ◄── índice de acción (0..n-1)
+                              ◄── índice de acción (0..6, conjunto SIMPLE_MOVEMENT)
 ```
 
-### Formalización (resumen, para el reporte)
+### Formalización (MDP)
 | Elemento | Definición |
 |---|---|
-| Estado | últimos 4 frames en gris 84×84 (el movimiento se infiere de la diferencia entre frames) |
-| Acciones | `RIGHT_ONLY` (5) en A, `SIMPLE_MOVEMENT` (7) en B |
-| Transición | el emulador; el agente decide cada 4 fotogramas |
-| Recompensa | avance en X − castigo por reloj − 15 al morir (del entorno) + shaping en B |
-| Éxito | tocar la bandera (`flag_get`) |
-| Fracaso | morir (enemigo, hueco, tiempo) o llegar al límite de fotogramas |
-| Política | red convolucional (CnnPolicy de SB3) entrenada con PPO |
+| Estado | Últimos 4 fotogramas en gris 84×84 (el movimiento se infiere entre frames; es un POMDP tratado como MDP) |
+| Acciones | `RIGHT_ONLY` (5) en A; `SIMPLE_MOVEMENT` (7) en B, C, D y C+D |
+| Transición | El emulador; el agente decide cada 4 fotogramas (1/15 s) |
+| Recompensa | Avance en X − reloj − muerte, más lo que agrega cada configuración (abajo) |
+| Descuento | γ = 0.9 (horizonte efectivo ≈ 10 decisiones ≈ 0.7 s) |
+| Éxito / fracaso | Tocar la bandera / morir (una sola vida), o llegar al límite de fotogramas |
+| Política | Red convolucional (`CnnPolicy` de Stable-Baselines3) entrenada con PPO |
 
-### Configuraciones a comparar (sección 3.7)
-| | A (base) | B |
-|---|---|---|
-| Acciones | RIGHT_ONLY (5) | SIMPLE_MOVEMENT (7) |
-| Bono bandera | 0 | +500 (×0.1) |
-| Castigo muerte extra | 0 | −250 (×0.1) |
-| Todo lo demás | igual | igual |
+### Cómo se calcula el puntaje
+La librería termina el episodio en cuanto Mario toca el asta; los puntos del asta y del
+tiempo se suman después. `evaluate.py` deja correr el juego (sin que el agente actúe) para
+medir el **puntaje final**:
 
-## 5. Salidas
+**Puntaje final = enemigos (100 c/u) + asta (100 a 5,000 según la altura)
++ fuegos artificiales (500 c/u) + tiempo sobrante × 50**
 
-**`runs/<run>/`** (entrenamiento): `model.zip`, `agent_config.json`, `checkpoints/`,
-`episodes.csv` (un renglón por episodio: recompensa, pasos, fotogramas, x, bandera),
-`tb/` (TensorBoard), `config.yaml`, `meta.json` (hardware, versiones, duración: la rúbrica pide documentar recursos).
+Salen 1, 3 o 6 fuegos si el último dígito del reloj al tocar el asta es 1, 3 o 6.
+Máximo en el asta: 5,000 + 3,000 = 8,000.
 
-**`results/<label>/`** (evaluación): `episodes.csv` y `summary.json` con:
-tasa de finalización, x máximo, progreso normalizado (x / 3161), fotogramas
-(media y mejor en intentos completados) y causas de fin.
+### Configuraciones
+Cada una cambia solo lo indicado respecto a la anterior:
 
-> La causa `caida` vs `enemigo` es una heurística por la altura de Mario al morir.
-> Para el análisis de errores conviene también graficar `x_end` (dónde muere).
+| Config | Qué cambia | Pasos | Motivo |
+|---|---|---|---|
+| A | Base: 5 acciones a la derecha, recompensa del entorno | 2M | Línea base |
+| B | 7 acciones + bonus por bandera + castigo extra por morir | 2M | Más maniobra y más seguridad |
+| C | B + puntos del marcador (enemigos) en la recompensa | 2M (+2M) | El puntaje cuenta para la competencia |
+| D | C + puntaje final (asta, fuegos, tiempo) en la recompensa | 4M | La recompensa sigue exactamente el puntaje oficial |
+| **C+D** | Continúa C (4M) con la recompensa de D | +2M = 6M | Aprendizaje por etapas: primero terminar el nivel, luego optimizar el final |
 
-## 6. Modelos finales
+La comparación en igualdad de condiciones es **A, B, C y D a 2M pasos**
+(D a 2M: `runs/config_d/checkpoints/ppo_2000000_steps.zip`). Los entrenamientos
+posteriores (C a 4M, D a 4M, C+D) son refinamientos y se reportan aparte.
 
-`runs/` no se sube a git (pesa). Cuando un modelo sea el bueno:
+### Resultados (100 intentos, política estocástica)
+| | A | B | C (2M) | C (4M) | D (4M) | **C+D (6M)** |
+|---|---|---|---|---|---|---|
+| Completa el nivel | 90% | 90% | 81% | 92% | 91% | **94%** |
+| Enemigos (puntos) | 580 | 400 | 937 | 975 | 721 | 985 |
+| Puntaje final (completados) | 18,283 | 19,683 | 20,660 | 22,824 | 21,219 | **25,751** |
+| Puntaje final (determinista) | — | — | — | 23,300 | 23,100 | **26,300** |
+| Fotogramas (mediana al completar) | 1,076 | 1,067 | 1,084 | 1,080 | **1,055** | 1,080 |
+
+Detalle por intento: `results/<config>_100/episodes.csv`; resumen: `summary.json`.
+
+## 5. Reproducir los entrenamientos
+
 ```bash
-mkdir -p models/config_a
-cp runs/config_a_XXXX/{model.zip,agent_config.json,config.yaml,meta.json} models/config_a/
+python train.py --config configs/config_a.yaml --run-dir runs/config_a
+python train.py --config configs/config_b.yaml --run-dir runs/config_b
+python train.py --config configs/config_c.yaml --run-dir runs/config_c
+python train.py --config configs/config_c.yaml --run-dir runs/config_c_4m --resume runs/config_c/model.zip --timesteps 2000000
+python train.py --config configs/config_d.yaml --run-dir runs/config_d
+python train.py --config configs/config_d.yaml --run-dir runs/config_cd --resume runs/config_c_4m/model.zip --timesteps 2000000
 ```
-Un `model.zip` de PPO pesa ~20 MB (GitHub acepta hasta 100 MB por archivo).
 
-## 7. Integración con el evaluador del profe
+- Tiempo de referencia: **~1 h 45 min por cada 2 millones de pasos** en CPU de 12 núcleos
+  sin GPU (~320 pasos/s). D y C+D tardan algo más por el conteo final. Cada `meta.json`
+  registra el hardware, las versiones y la duración real.
+- `Ctrl+C` guarda el modelo antes de salir; se reanuda con `--resume` desde
+  `runs/<run>/checkpoints/`.
+- En Linux, para que la PC no se suspenda:
+  `systemd-inhibit --what=sleep:idle --why="Entrenando" python train.py ...`
+- Progreso en vivo: `tensorboard --logdir runs` → http://localhost:6006
+  (métrica clave: `mario/x_pos_mean_100`).
 
-La interfaz pedida en la sección 3.10 ya existe en `mario_ai/agent.py`:
+Salidas de cada entrenamiento en `runs/<run>/` (no se sube a git): `model.zip`,
+`agent_config.json`, `checkpoints/`, `episodes.csv`, `tb/`, `config.yaml`, `meta.json`.
+Para conservar un modelo:
+```bash
+mkdir -p models/<nombre>
+cp runs/<run>/{model.zip,agent_config.json,config.yaml,meta.json,episodes.csv} models/<nombre>/
+```
+
+## 6. Conectar el agente a otro evaluador
+
+La interfaz (sección 3.10 del proyecto) está en `mario_ai/agent.py`:
 
 ```python
 from mario_ai.agent import Agent
-agent = Agent("models/config_b")   # inicializar / cargar
-agent.reset()                      # reiniciar estado interno
-action = agent.act(frame)          # observación cruda -> acción
-agent.close()                      # finalizar
+
+agent = Agent("models/config_cd")   # 1. inicializar: carga el modelo
+agent.reset()                       # 2. reiniciar el estado interno (al inicio de cada intento)
+action = agent.act(frame)           # 3-4. observación -> acción válida
+agent.close()                       # 5. finalizar
 ```
-Cuando salga el anexo técnico, revisar:
-- **Formato de la observación.** Si no es el RGB 240×256, adaptar `preprocess_frame`; **cambiar el preprocesamiento obliga a reentrenar**.
-- **Si el evaluador ya aplica frame-skip**, usar `Agent(..., frame_skip=1)`.
-- **Formato de la acción.** Si pide índice de otro conjunto o botones, usar `agent.action_buttons(a)` / `agent.action_byte(a)`.
-- **Límite de fotogramas.** Actualizar `max_frames` en configs y `--max-frames` en evaluate.
 
-## 8. Entorno probado
+- **Observación:** el fotograma crudo del juego, `numpy uint8 (240, 256, 3)`. El agente
+  hace por dentro el preprocesamiento, el apilado de frames y la repetición de acciones.
+- **Acción:** índice del conjunto `SIMPLE_MOVEMENT` de `gym-super-mario-bros`
+  (mismo orden, verificado).
 
-| | versión |
+Ejemplo con el entorno estándar de `gym-super-mario-bros` (probado):
+
+```python
+import gym_super_mario_bros
+from nes_py.wrappers import JoypadSpace
+from gym_super_mario_bros.actions import SIMPLE_MOVEMENT
+from mario_ai.agent import Agent
+
+env = JoypadSpace(gym_super_mario_bros.make("SuperMarioBros-1-1-v0",
+                  apply_api_compatibility=True, render_mode="rgb_array"), SIMPLE_MOVEMENT)
+agent = Agent("models/config_cd")
+obs, info = env.reset()
+agent.reset()
+done = False
+while not done:
+    obs, reward, terminated, truncated, info = env.step(agent.act(obs))
+    done = terminated or truncated
+agent.close()
+```
+
+Adaptaciones según el evaluador:
+
+| Si el evaluador… | Hacer |
 |---|---|
-| Python | 3.10.20 (también 3.12 con numpy 1.26) |
+| ya repite cada acción varios fotogramas (frame skip) | `Agent(..., frame_skip=1)` |
+| usa otro conjunto de acciones (p. ej. `COMPLEX_MOVEMENT`) | `COMPLEX_MOVEMENT.index(agent.action_buttons(a))` |
+| pide los botones como byte del control de NES | `agent.action_byte(a)` |
+| quiere una política reproducible | `Agent(..., deterministic=True)` (valor por defecto) |
+| pasa otra imagen (otro tamaño o ya procesada) | Ajustar `preprocess_frame` en `preprocessing.py` (**obliga a reentrenar** si cambia lo que ve la red) |
+
+El agente se entrenó con la versión **v0** del nivel (gráficos originales). Otra versión
+visual (v1–v3) puede degradar su desempeño.
+
+## 7. Entorno probado
+
+| | Versión |
+|---|---|
+| Python | 3.10 (también 3.12 con numpy 1.26) |
 | numpy | 1.26.4 |
 | gym / gym-super-mario-bros / nes-py | 0.26.2 / 7.4.0 / 8.2.1 |
 | gymnasium | 0.29.1 |
 | stable-baselines3 | 2.3.2 |
-| torch | 2.3.1 |
+| torch | 2.3.1 (CPU) |
+| SO de entrenamiento | Fedora 44, CPU 12 núcleos, sin GPU |
 
-Al importar aparece un aviso de que *Gym está sin mantenimiento*; es normal, se
-puede ignorar (solo se usa para el emulador; el entrenamiento usa gymnasium).
+## 8. Reglas del proyecto que cumple
+
+- **Autonomía:** el agente decide solo a partir de la imagen; no lee ni modifica la memoria
+  del juego para decidir (la memoria solo se usa para calcular recompensas de entrenamiento
+  y métricas).
+- **Sin secuencias fijas:** la política decide cada 4 fotogramas según lo que ve; en modo
+  estocástico cada intento es distinto.
+- **Resultados verificables:** todas las métricas salen de ejecuciones reales
+  (`results/*/episodes.csv`) y se pueden repetir con las mismas semillas.
