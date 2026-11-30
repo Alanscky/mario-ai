@@ -1,0 +1,25 @@
+{
+  "model": "models/config_c",
+  "episodes": 1,
+  "deterministic": true,
+  "max_frames": 10000,
+  "completion_rate": 1.0,
+  "max_x_best": 3161,
+  "max_x_mean": 3161.0,
+  "progress_mean": 1.0,
+  "frames_mean": 1083.0,
+  "frames_mean_completed": 1083.0,
+  "frames_best_completed": 1083,
+  "score_mean": 1000.0,
+  "score_max": 1000,
+  "score_mean_completed": 1000.0,
+  "final_score_mean": 21700.0,
+  "final_score_mean_completed": 21700.0,
+  "final_score_max": 21700,
+  "flag_points_mean_completed": 400.0,
+  "fireworks_mean_completed": 3000.0,
+  "end_reasons": {
+    "bandera": 1
+  },
+  "eval_seconds": 3.1
+}

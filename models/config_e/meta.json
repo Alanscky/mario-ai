@@ -1,0 +1,19 @@
+{
+  "config": "configs/config_e.yaml",
+  "started": "2026-11-27T23:31:44",
+  "hardware": {
+    "python": "3.10.22",
+    "os": "Linux-7.2.15-200.fc44.x86_64-x86_64-with-glibc2.43",
+    "cpu": "x86_64",
+    "cpu_count": 12,
+    "torch": "2.3.1+cpu",
+    "cuda": false,
+    "gpu": null,
+    "stable_baselines3": "2.3.2",
+    "gymnasium": "0.29.1"
+  },
+  "resumed_from": "models/config_cd/model.zip",
+  "finished": "2026-11-28T05:41:46",
+  "train_seconds": 22201,
+  "timesteps_done": 9011200
+}

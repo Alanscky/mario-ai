@@ -1,5 +1,5 @@
 {
-  "model": "runs/config_c_4m",
+  "model": "models/config_c_4m",
   "episodes": 1,
   "deterministic": true,
   "max_frames": 10000,
@@ -13,8 +13,13 @@
   "score_mean": 1000.0,
   "score_max": 1000,
   "score_mean_completed": 1000.0,
+  "final_score_mean": 23300.0,
+  "final_score_mean_completed": 23300.0,
+  "final_score_max": 23300,
+  "flag_points_mean_completed": 2000.0,
+  "fireworks_mean_completed": 3000.0,
   "end_reasons": {
     "bandera": 1
   },
-  "eval_seconds": 2.1
+  "eval_seconds": 3.1
 }

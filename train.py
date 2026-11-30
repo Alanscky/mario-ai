@@ -138,8 +138,14 @@ def main():
     venv = VecFrameStack(venv, n_stack=cfg["frame_stack"], channels_order="last")
 
     if args.resume:
-        print(f"Reanudando desde {args.resume}")
-        model = PPO.load(args.resume, env=venv, tensorboard_log=str(run_dir / "tb"))
+        # Al reanudar se usan los hiperparámetros del ARCHIVO DE CONFIGURACIÓN (no los
+        # guardados en el modelo), para poder continuar con otro gamma, entropía, etc.
+        # n_steps y batch_size se conservan del modelo para no romper el buffer.
+        overrides = {k: v for k, v in cfg["ppo"].items()
+                     if k in ("learning_rate", "gamma", "gae_lambda", "clip_range", "ent_coef", "n_epochs")}
+        print(f"Reanudando desde {args.resume} con {overrides}")
+        model = PPO.load(args.resume, env=venv, tensorboard_log=str(run_dir / "tb"),
+                         custom_objects=overrides)
     else:
         model = PPO("CnnPolicy", venv, verbose=1, seed=cfg["seed"],
                     tensorboard_log=str(run_dir / "tb"), **cfg["ppo"])

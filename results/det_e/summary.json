@@ -1,0 +1,25 @@
+{
+  "model": "models/config_e",
+  "episodes": 1,
+  "deterministic": true,
+  "max_frames": 10000,
+  "completion_rate": 0.0,
+  "max_x_best": 2757,
+  "max_x_mean": 2757.0,
+  "progress_mean": 0.8722,
+  "frames_mean": 946.0,
+  "frames_mean_completed": null,
+  "frames_best_completed": null,
+  "score_mean": 1100.0,
+  "score_max": 1100,
+  "score_mean_completed": null,
+  "final_score_mean": 1100.0,
+  "final_score_mean_completed": null,
+  "final_score_max": 1100,
+  "flag_points_mean_completed": null,
+  "fireworks_mean_completed": null,
+  "end_reasons": {
+    "enemigo": 1
+  },
+  "eval_seconds": 2.1
+}
