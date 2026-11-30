@@ -1,0 +1,46 @@
+# ============================================================
+# Configuración G  (primera etapa de G+D, desde cero)
+# Igual que C (puntos del marcador en la recompensa, SIN el conteo
+# final de asta/fuegos/tiempo) MÁS los incentivos de F:
+#   level_score_bonus: 0.1 -> los puntos ganados en el nivel valen el doble
+#   coin_bonus: 30         -> extra por moneda
+#   powerup_bonus: 100     -> extra por champiñón
+# Hipótesis: entrenando desde cero, cuando el agente todavía explora,
+# los bloques y las monedas quedarán dentro de su ruta. Después, la
+# etapa G+D (config_d.yaml, sin bonos) afina el final con el puntaje
+# real, como C -> C+D.
+# Se entrena desde cero 4M pasos; el checkpoint de 2M sirve para
+# compararla en igualdad de condiciones con A, B, C y D.
+# ============================================================
+name: config_g
+
+action_set: SIMPLE_MOVEMENT  # 7 acciones
+frame_skip: 4
+frame_size: 84
+frame_stack: 4
+max_frames: 10000
+
+reward:
+  scale: 0.1
+  flag_bonus: 500.0           # (x0.1 => +50)
+  death_penalty: -250.0       # (x0.1 => -25)
+  score_weight: 0.1           # puntos del marcador x 0.1 (x0.1 => x0.01)
+  final_tally: false          # como C: sin conteo final en esta etapa
+  level_score_bonus: 0.1      # puntos ganados en el nivel valen el doble
+  coin_bonus: 30.0            # extra por moneda
+  powerup_bonus: 100.0        # extra por champiñón
+
+seed: 42
+n_envs: 8
+total_timesteps: 4000000
+ppo:
+  learning_rate: 0.00025
+  n_steps: 512
+  batch_size: 256
+  n_epochs: 4
+  gamma: 0.9
+  gae_lambda: 0.95
+  clip_range: 0.2
+  ent_coef: 0.01
+
+checkpoint_every: 100000

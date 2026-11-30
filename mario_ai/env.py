@@ -206,25 +206,44 @@ class ShapeReward(gym.Wrapper):
     """
 
     def __init__(self, env, scale: float = 1.0, flag_bonus: float = 0.0, death_penalty: float = 0.0,
-                 score_weight: float = 0.0, final_tally: bool = False):
+                 score_weight: float = 0.0, final_tally: bool = False,
+                 coin_bonus: float = 0.0, powerup_bonus: float = 0.0, level_score_bonus: float = 0.0):
         super().__init__(env)
         self.scale = scale
         self.flag_bonus = flag_bonus
         self.death_penalty = death_penalty
         self.score_weight = score_weight
         self.final_tally = final_tally   # sumar también los puntos del asta y del tiempo sobrante
+        self.coin_bonus = coin_bonus         # extra por cada moneda (bloques "?" y monedas sueltas)
+        self.powerup_bonus = powerup_bonus   # extra al pasar de Mario chico a grande/fuego
+        # extra por los puntos ganados DURANTE el nivel (enemigos, bloques, ladrillos,
+        # monedas, champiñón); no incluye el conteo final de asta, fuegos y tiempo
+        self.level_score_bonus = level_score_bonus
         self._last_score = 0
+        self._last_coins = 0
+        self._last_status = "small"
 
     def reset(self, **kwargs):
         self._last_score = 0
+        self._last_coins = 0
+        self._last_status = "small"
         return self.env.reset(**kwargs)
 
     def step(self, action):
         obs, r, terminated, truncated, info = self.env.step(action)
         score = info.get("score", 0)
+        gained = max(score - self._last_score, 0)
         if self.score_weight:
-            r += self.score_weight * max(score - self._last_score, 0)
+            r += self.score_weight * gained
+        if self.level_score_bonus:
+            r += self.level_score_bonus * gained
         self._last_score = score
+        coins, status = info.get("coins", 0), info.get("status", "small")
+        if self.coin_bonus and coins > self._last_coins:
+            r += self.coin_bonus * (coins - self._last_coins)
+        if self.powerup_bonus and self._last_status == "small" and status != "small":
+            r += self.powerup_bonus
+        self._last_coins, self._last_status = coins, status
         if terminated:
             if info.get("flag_get", False):
                 r += self.flag_bonus
@@ -257,6 +276,8 @@ def make_train_env(cfg: dict, render_mode: str | None = None) -> gym.Env:
     env = SkipFrame(env, cfg["frame_skip"])
     env = Preprocess(env, cfg["frame_size"])
     env = ShapeReward(env, r.get("scale", 1.0), r.get("flag_bonus", 0.0), r.get("death_penalty", 0.0),
-                      r.get("score_weight", 0.0), r.get("final_tally", False))
+                      r.get("score_weight", 0.0), r.get("final_tally", False),
+                      r.get("coin_bonus", 0.0), r.get("powerup_bonus", 0.0),
+                      r.get("level_score_bonus", 0.0))
     env = FrameLimit(env, cfg["max_frames"])
     return env
