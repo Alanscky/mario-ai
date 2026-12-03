@@ -164,8 +164,8 @@ Cada una cambia solo lo indicado respecto a la anterior:
 | **C+D** | Continúa C (4M) con la recompensa de D | +2M = 6M | Aprendizaje por etapas: primero terminar el nivel, luego optimizar el final |
 
 La comparación en igualdad de condiciones es **A, B, C y D a 2M pasos**
-(D a 2M: `runs/config_d/checkpoints/ppo_2000000_steps.zip`). Los entrenamientos
-posteriores (C a 4M, D a 4M, C+D) son refinamientos y se reportan aparte.
+(D a 2M: `models/config_d_2m`, el checkpoint de 2M de D). Los entrenamientos
+posteriores (C a 4M, D a 4M, C+D, E, F, G y G+D) son refinamientos o experimentos y se reportan aparte.
 
 ### Resultados (100 intentos, política estocástica)
 | | A | B | C (2M) | C (4M) | D (4M) | **C+D (6M)** |
@@ -173,10 +173,22 @@ posteriores (C a 4M, D a 4M, C+D) son refinamientos y se reportan aparte.
 | Completa el nivel | 90% | 90% | 81% | 92% | 91% | **94%** |
 | Enemigos (puntos) | 580 | 400 | 937 | 975 | 721 | 985 |
 | Puntaje final (completados) | 18,283 | 19,683 | 20,660 | 22,824 | 21,219 | **25,751** |
-| Puntaje final (determinista) | — | — | — | 23,300 | 23,100 | **26,300** |
+| Puntaje final (determinista) | 18,350 | 19,750 | 21,700 | 23,300 | 23,100 | **26,300** |
 | Fotogramas (mediana al completar) | 1,076 | 1,067 | 1,084 | 1,080 | **1,055** | 1,080 |
 
+### Experimentos adicionales (no superaron a C+D)
+| | E (9M) | F (8M) | G (4M) | G+D (6M) |
+|---|---|---|---|---|
+| Cambio | C+D con γ 0.97 y entropía 0.02 | C+D con bonos por bloques, monedas y champiñón | Desde cero: C + bonos de F | G afinado con la recompensa de D |
+| Completa el nivel | 57% | 85% | 92% | 88% |
+| Puntaje final (completados) | 21,675 | 22,918 | 21,535 | 18,834 |
+| Puntaje final (determinista) | muere (1,100) | 23,350 | 22,000 | 20,250 |
+
+Modelos en `models/config_e`, `config_f`, `config_g` y `config_gd`. El análisis de cada uno
+está en las secciones 8 y 9 del notebook.
+
 Detalle por intento: `results/<config>_100/episodes.csv`; resumen: `summary.json`.
+Intentos deterministas: `results/det_<config>/`.
 
 ## 5. Reproducir los entrenamientos
 
@@ -187,10 +199,16 @@ python train.py --config configs/config_c.yaml --run-dir runs/config_c
 python train.py --config configs/config_c.yaml --run-dir runs/config_c_4m --resume runs/config_c/model.zip --timesteps 2000000
 python train.py --config configs/config_d.yaml --run-dir runs/config_d
 python train.py --config configs/config_d.yaml --run-dir runs/config_cd --resume runs/config_c_4m/model.zip --timesteps 2000000
+# Experimentos adicionales
+python train.py --config configs/config_e.yaml --run-dir runs/config_e --resume models/config_cd/model.zip --timesteps 3000000
+python train.py --config configs/config_f.yaml --run-dir runs/config_f --resume models/config_cd/model.zip --timesteps 2000000
+python train.py --config configs/config_g.yaml --run-dir runs/config_g
+python train.py --config configs/config_d.yaml --run-dir runs/config_gd --resume models/config_g/model.zip --timesteps 2000000
 ```
 
 - Tiempo de referencia: **~1 h 45 min por cada 2 millones de pasos** en CPU de 12 núcleos
-  sin GPU (~320 pasos/s). D y C+D tardan algo más por el conteo final. Cada `meta.json`
+  sin GPU (~320 pasos/s). Las configuraciones con conteo del puntaje final (D, C+D, E)
+  tardan 1.4–2.1 h por millón de pasos. En total, los experimentos sumaron ~34 h. Cada `meta.json`
   registra el hardware, las versiones y la duración real.
 - `Ctrl+C` guarda el modelo antes de salir; se reanuda con `--resume` desde
   `runs/<run>/checkpoints/`.
