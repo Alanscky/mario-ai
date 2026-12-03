@@ -9,7 +9,7 @@ Lee:
 Escribe en results/figuras/:
     1_aprendizaje.png      progreso y % de banderas durante el entrenamiento
     2_comparacion.png      finalización, puntos y tiempo de cada configuración
-    3_muertes.png          dónde muere cada configuración (análisis de errores)
+    3_muertes.png          dónde falla cada configuración (análisis de errores)
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ TEXT, MUTED, GRID = "#1f1f1e", "#6b6a63", "#e6e5e0"
 CONFIGS = {
     "A":              (["config_a"],                "config_a_100"),
     "B":              (["config_b"],                "config_b_100"),
-    "C":              (["config_c"],                "config_c_100"),
+    "C (2M)":         (["config_c"],                "config_c_100"),
     "C (4M)":          (["config_c", "config_c_4m"], "config_c_4m_100"),
     "D (4M)":          (["config_d"],                "config_d_100"),
     "C+D (6M)":        (["config_cd"],               "config_cd_100"),   # continúa desde C (4M)
@@ -113,9 +113,10 @@ def eval_rows():
 
 
 def plot_comparison(rows):
-    fig, axes = plt.subplots(1, 4, figsize=(18, 4))
+    fig, axes = plt.subplots(2, 2, figsize=(11, 7.6))
+    axes = axes.ravel()
     metrics = (("completion", "Completan el nivel", "% de 100 intentos", "{:.0f}%"),
-               ("score", "Puntaje final al completar", "promedio (enemigos + asta + tiempo)", "{:,.0f}"),
+               ("score", "Puntaje final al completar", "promedio de los intentos completados", "{:,.0f}"),
                ("flag", "Asta + fuegos artificiales", "promedio (máximo 8,000)", "{:,.0f}"),
                ("frames", "Tiempo al completar", "fotogramas (mediana, menos es mejor)", "{:.0f}"))
     names = [r["name"] for r in rows]
@@ -143,7 +144,7 @@ def plot_comparison(rows):
             from matplotlib.patches import Patch
             ax.legend(handles=[Patch(facecolor="#9b9a94", label="asta"),
                                Patch(facecolor="#9b9a94", alpha=0.45, hatch="///", label="fuegos")],
-                      frameon=False, fontsize=8, loc="upper left")
+                      frameon=False, fontsize=8, loc="center left")
         else:
             bars = ax.bar(names, vals, color=[color(n) for n in names], width=0.6,
                           edgecolor="white", linewidth=2)
@@ -163,14 +164,17 @@ def plot_deaths(rows):
     for i, r in enumerate(rows):
         dead = r["data"][r["data"]["completed"] == 0]
         jitter = (np.random.default_rng(i).random(len(dead)) - 0.5) * 0.35
-        ax.scatter(dead["x_end"], i + jitter, s=60, color=color(r["name"]), alpha=0.7,
+        timeout = (dead["end_reason"] == "tiempo").to_numpy() if "end_reason" in dead else np.zeros(len(dead), bool)
+        ax.scatter(dead["x_end"][~timeout], (i + jitter)[~timeout], s=60, color=color(r["name"]), alpha=0.7,
                    edgecolor="white", linewidth=2, zorder=3)
-        ax.text(FLAG_X + 40, i, f"{len(dead)} muertes", va="center", fontsize=8, color=MUTED)
+        ax.scatter(dead["x_end"][timeout], (i + jitter)[timeout], s=70, color=color(r["name"]), marker="X",
+                   edgecolor="white", linewidth=1, zorder=3)
+        ax.text(FLAG_X + 40, i, f"{len(dead)} fallas", va="center", fontsize=8, color=MUTED)
     ax.set_yticks(range(len(rows)), [r["name"] for r in rows])
     ax.set_xlim(0, FLAG_X + 300)
     ax.axvline(FLAG_X, color=MUTED, lw=1, ls=":")
     ax.text(FLAG_X, -0.55, "bandera", ha="center", va="bottom", fontsize=8, color=MUTED)
-    style(ax, "Dónde muere Mario (cada punto es un intento fallido de 100)", "Posición en el nivel (x)")
+    style(ax, "Dónde falla Mario (cada punto es un intento fallido de 100; × = se acabó el tiempo)", "Posición en el nivel (x)")
     ax.grid(axis="x", color=GRID, linewidth=0.8)
     ax.invert_yaxis()
     fig.tight_layout()
